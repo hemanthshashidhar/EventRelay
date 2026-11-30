@@ -1,0 +1,85 @@
+x-runtime: &runtime
+  build:
+    context: .
+    target: runtime
+  init: true
+x-config: &config
+  DATABASE_URL: postgresql+psycopg://relay:${POSTGRES_PASSWORD:?run make setup}@db/relay
+  SIGNING_MASTER: ${SIGNING_MASTER:?run make setup}
+  DEMO_MODE: "1"
+  DESTINATIONS: http://receiver:8001/success,http://receiver:8001/temporary,http://receiver:8001/permanent,http://receiver:8001/slow,http://receiver:8001/unavailable,http://receiver:8001/repaired
+  CONCURRENCY: ${CONCURRENCY:-4}
+  MAX_ATTEMPTS: ${MAX_ATTEMPTS:-4}
+  REQUEST_TIMEOUT: ${REQUEST_TIMEOUT:-6}
+  CONNECT_TIMEOUT: ${CONNECT_TIMEOUT:-2}
+  LEASE_SECONDS: ${LEASE_SECONDS:-12}
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make setup}
+    volumes: [relay-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "relay", "-d", "relay"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  migrate:
+    <<: *runtime
+    environment:
+      <<: *config
+      BOOTSTRAP_KEY: ${BOOTSTRAP_KEY:?run make setup}
+    depends_on:
+      db: {condition: service_healthy}
+    command: [sh, -ec, "alembic upgrade head && python -m eventrelay.init_tenant"]
+  api:
+    <<: *runtime
+    environment: *config
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  receiver:
+    <<: *runtime
+    environment:
+      SIGNING_MASTER: ${SIGNING_MASTER:?run make setup}
+    command: [uvicorn, eventrelay.receiver:create, --factory, --interface, asgi3, --lifespan, "off", --host, "0.0.0.0", --port, "8001", --no-access-log]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8001/health',timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *runtime
+    environment: *config
+    command: [python, -m, eventrelay.worker]
+    healthcheck:
+      test: [CMD, python, -c, "import os,time; assert time.time()-os.stat('/tmp/eventrelay-worker.heartbeat').st_mtime < 30 + int(os.environ['REQUEST_TIMEOUT'])"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+    stop_grace_period: 20s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      receiver: {condition: service_healthy}
+  checks:
+    profiles: [tools]
+    build:
+      context: .
+      target: checks
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://relay:${POSTGRES_PASSWORD:?run make setup}@db/relay
+      COVERAGE_FILE: /tmp/.coverage
+      MYPY_CACHE_DIR: /tmp/mypy
+      RUFF_CACHE_DIR: /tmp/ruff
+    depends_on:
+      db: {condition: service_healthy}
+    command: [sh, -ec, "python -m pytest -p no:cacheprovider --cov=eventrelay --cov-report=term-missing && ruff check . && mypy eventrelay && ruff format --check ."]
+volumes:
+  relay-data:

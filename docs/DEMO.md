@@ -1,0 +1,11 @@
+# Five-minute interview walkthrough
+
+1. Run `make up`. Visit http://127.0.0.1:8000/docs and inspect `curl -fsS http://127.0.0.1:8000/ready`. Show that the API, worker, database and receiver are independent services with `docker compose ps`.
+2. Use the README API example to register a success receiver and submit one event. Repeat the POST with the same endpoint, body and key. Observe 202 followed by 200 and the same UUID. Change the build number while retaining the key to observe 409.
+3. Run `make demo`. It asserts one submission identity per key, prints attempt outcomes for success and temporary failures, exhausts retries against an unavailable receiver and replays a permanently rejected event. The permanent scenario stays dead after replay because the receiver still returns 410. The repaired scenario models a receiver fixed between attempts and succeeds on replay with the original event ID.
+4. Run `make recovery` on the idle demo stack. The script submits to the slow receiver, waits until the worker holds a lease, kills the worker process and restarts it. Inspect the reported abandoned and successful attempts. The stable UUID lets a receiver recognize a second observation if the first POST arrived.
+5. Run `docker compose logs --tail=30 api worker` and `curl -fsS http://127.0.0.1:8000/metrics`. Follow an event ID from acceptance to completion. Compare the queue state gauge with the number of HTTP attempts.
+6. Run `make verify` for format, lint, type and database checks. Point to the test that holds one job lock while another connection claims a different job. Show the stale token test and the forced job-insert failure that rolls back event creation.
+7. Optionally execute the README benchmark with an idle worker. Keep the machine/configuration report beside the results. Finish with `make down` to stop the services and preserve the database.
+
+The scripts require default demo timing and retry budget. The slow receiver records its side effect before sleeping three seconds. Its deduplication history lasts for its process lifetime, so leave the receiver running during the worker-recovery demo. Polling “leased” proves a claim committed. It does not prove the first POST reached the receiver.
