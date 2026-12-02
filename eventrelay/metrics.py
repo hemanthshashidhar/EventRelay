@@ -1,6 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+
 # Derived from durable history so API scrapes include all worker processes.
 async def render(db: AsyncConnection) -> str:
     lines: list[str] = []

@@ -51,9 +51,14 @@ class Receiver:
         try:
             event = UUID(headers[b"webhook-id"].decode())
             endpoint = UUID(headers[b"webhook-endpoint"].decode())
-            valid = verified(endpoint_key(self.master, endpoint), event,
-                             headers[b"webhook-timestamp"].decode(), bytes(body),
-                             headers[b"webhook-signature"].decode(), int(time.time()))
+            valid = verified(
+                endpoint_key(self.master, endpoint),
+                event,
+                headers[b"webhook-timestamp"].decode(),
+                bytes(body),
+                headers[b"webhook-signature"].decode(),
+                int(time.time()),
+            )
         except (KeyError, ValueError):
             valid = False
         if not valid:

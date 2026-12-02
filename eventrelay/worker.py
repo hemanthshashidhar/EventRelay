@@ -1,8 +1,8 @@
 import asyncio
 import signal
+from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
-from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy.exc import SQLAlchemyError

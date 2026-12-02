@@ -21,15 +21,19 @@ class Claim:
 async def claim() -> Claim | None:
     async with engine().begin() as db:
         row = (
-            await db.execute(
-                text("""SELECT j.*,e.body,e.endpoint_id,p.url FROM jobs j
+            (
+                await db.execute(
+                    text("""SELECT j.*,e.body,e.endpoint_id,p.url FROM jobs j
                         JOIN events e ON e.id=j.event_id JOIN endpoints p ON p.id=e.endpoint_id
                         WHERE (j.state='pending' AND j.due_at<=statement_timestamp())
                         OR (j.state='leased' AND j.lease_until<=statement_timestamp())
                         ORDER BY coalesce(j.lease_until,j.due_at),j.event_id LIMIT 1
                         FOR UPDATE OF j SKIP LOCKED""")
+                )
             )
-        ).mappings().one_or_none()
+            .mappings()
+            .one_or_none()
+        )
         if row is None:
             return None
         args: dict[str, Any] = {
@@ -45,7 +49,9 @@ async def claim() -> Claim | None:
             )
             if row["number"] >= row["budget"]:
                 await db.execute(
-                    text("UPDATE jobs SET state='dead',token=NULL,lease_until=NULL WHERE event_id=:event_id"),
+                    text(
+                        "UPDATE jobs SET state='dead',token=NULL,lease_until=NULL WHERE event_id=:event_id"
+                    ),
                     args,
                 )
                 return None
@@ -57,7 +63,9 @@ async def claim() -> Claim | None:
             args,
         )
         await db.execute(
-            text("INSERT INTO attempts(event_id,generation,number) VALUES(:event_id,:generation,:number)"),
+            text(
+                "INSERT INTO attempts(event_id,generation,number) VALUES(:event_id,:generation,:number)"
+            ),
             args,
         )
         return Claim(
@@ -87,6 +95,12 @@ async def finish(job: Claim, outcome: str, status: int | None, delay: float) -> 
         await db.execute(
             text("""UPDATE attempts SET outcome=:outcome,status=:status,ended_at=clock_timestamp()
                     WHERE event_id=:id AND generation=:gen AND number=:num"""),
-            {"outcome": outcome, "status": status, "id": job.event, "gen": row.generation, "num": row.number},
+            {
+                "outcome": outcome,
+                "status": status,
+                "id": job.event,
+                "gen": row.generation,
+                "num": row.number,
+            },
         )
         return str(row.state)

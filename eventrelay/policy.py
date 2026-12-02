@@ -21,8 +21,11 @@ def approved(url: str, allowed: frozenset[str], demo: bool) -> bool:
     try:
         parts = urlsplit(url)
         ip = ipaddress.IPv4Address(parts.hostname or "")
-        return parts.scheme == "https" and ip.is_global and not ip.is_multicast and parts.port in (
-            None, 443
+        return (
+            parts.scheme == "https"
+            and ip.is_global
+            and not ip.is_multicast
+            and parts.port in (None, 443)
         )
     except ValueError:
         return False

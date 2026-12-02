@@ -24,3 +24,9 @@ Python 3.14.10 and system HTTPX 0.28.1 were available. The pinned container targ
 The shell had no Docker, Make, PostgreSQL server/client, Pytest, mypy or Ruff. Python venv creation worked. Installing the requirements failed with no available Alembic distribution, and an independent PyPI connection attempt failed DNS resolution. Podman could not initialize its runtime directory in the read-only sandbox. A loopback socket probe returned EPERM.
 
 On a Docker-capable host run `make up`, `make verify`, `make demo` and `make recovery`. Record actual results before making claims about database concurrency, coverage, formatting, types or end-to-end delivery. Run the benchmark separately. No remote CI, release, deployment or Git push was performed.
+
+## December 2 verification update
+
+The publish checkout passed Ruff 0.17.6 lint and format checks (32 files), mypy 2.4.1 (14 source files), and Pytest 9.2.0 on the policy, boundary and transport modules (12 tests). These tools came from an existing local environment using Python 3.14 and HTTPX 0.29. The project's Python 3.12 dependency pins still need a full run. Formatting, imports and an unused benchmark import were corrected. The recovery helper now sends Docker command output to stderr so the benchmark can write a JSON report to stdout.
+
+Installing the pinned dependencies still failed with PyPI DNS unavailable. Full test collection in the alternate environment stopped at its missing greenlet dependency, and no PostgreSQL server was available. Podman startup failed on its read-only runtime directory. Live queue tests, Compose recovery, benchmark measurements, coverage and remote CI remain outstanding.

@@ -4,15 +4,28 @@ import unittest
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from eventrelay.policy import approved, classify, encode, endpoint_key, retry_delay, signature, verified
+from eventrelay.policy import (
+    approved,
+    classify,
+    encode,
+    endpoint_key,
+    retry_delay,
+    signature,
+    verified,
+)
 
 
 class SafetyPolicy(unittest.TestCase):
     def test_approved_destinations(self) -> None:
         for url in (
-            "http://169.254.169.254/latest", "https://127.0.0.1/", "https://10.1.2.3/",
-            "https://example.com/", "https://8.8.8.8@127.0.0.1/", "https://224.0.0.1/",
-            "https://8.8.8.8:8443/h", "https://8.8.8.8/h?key=private",
+            "http://169.254.169.254/latest",
+            "https://127.0.0.1/",
+            "https://10.1.2.3/",
+            "https://example.com/",
+            "https://8.8.8.8@127.0.0.1/",
+            "https://224.0.0.1/",
+            "https://8.8.8.8:8443/h",
+            "https://8.8.8.8/h?key=private",
         ):
             with self.subTest(url=url):
                 self.assertFalse(approved(url, frozenset([url]), True))
@@ -45,7 +58,9 @@ class SafetyPolicy(unittest.TestCase):
         body = encode({"b": "café", "a": True})
         self.assertEqual(body, b'{"a":true,"b":"caf\\u00e9"}')
         mac = signature(key, event, "1000", body)
-        self.assertEqual(mac, hmac.new(key, f"{event}.1000.".encode() + body, hashlib.sha256).hexdigest())
+        self.assertEqual(
+            mac, hmac.new(key, f"{event}.1000.".encode() + body, hashlib.sha256).hexdigest()
+        )
         self.assertTrue(verified(key, event, "1000", body, mac, 1300))
         self.assertFalse(verified(key, event, "1000", body, mac, 1301))
         self.assertFalse(verified(key, event, "1000", body + b" ", mac, 1000))

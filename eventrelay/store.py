@@ -19,7 +19,8 @@ async def submit(
     db: AsyncConnection, tenant: UUID, endpoint: UUID, key: str | None, body: bytes
 ) -> tuple[UUID, bool]:
     result = await db.execute(
-        text("SELECT id FROM endpoints WHERE tenant_id=:t AND id=:ep"), {"t": tenant, "ep": endpoint}
+        text("SELECT id FROM endpoints WHERE tenant_id=:t AND id=:ep"),
+        {"t": tenant, "ep": endpoint},
     )
     if result.scalar_one_or_none() is None:
         raise Missing
@@ -48,13 +49,17 @@ async def submit(
 
 async def detail(db: AsyncConnection, tenant: UUID, event: UUID) -> dict[str, Any]:
     row = (
-        await db.execute(
-            text("""SELECT e.id,e.endpoint_id,e.created_at,e.body,j.state,j.number,j.budget,
+        (
+            await db.execute(
+                text("""SELECT e.id,e.endpoint_id,e.created_at,e.body,j.state,j.number,j.budget,
                     j.generation,j.due_at,j.lease_until FROM events e JOIN jobs j ON j.event_id=e.id
                     WHERE e.id=:id AND e.tenant_id=:t"""),
-            {"id": event, "t": tenant},
+                {"id": event, "t": tenant},
+            )
         )
-    ).mappings().one_or_none()
+        .mappings()
+        .one_or_none()
+    )
     if row is None:
         raise Missing
     return dict(row)

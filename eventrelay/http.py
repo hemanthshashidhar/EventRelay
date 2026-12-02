@@ -34,8 +34,19 @@ class RequestBoundary:
             if chunk["type"] == "http.disconnect":
                 return
             if len(body) + len(chunk.get("body", b"")) > BODY_LIMIT:
-                await respond({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json")]})
-                await respond({"type": "http.response.body", "body": json.dumps({"error": "body_too_large"}).encode()})
+                await respond(
+                    {
+                        "type": "http.response.start",
+                        "status": 413,
+                        "headers": [(b"content-type", b"application/json")],
+                    }
+                )
+                await respond(
+                    {
+                        "type": "http.response.body",
+                        "body": json.dumps({"error": "body_too_large"}).encode(),
+                    }
+                )
                 return
             body.extend(chunk.get("body", b""))
             if not chunk.get("more_body", False):

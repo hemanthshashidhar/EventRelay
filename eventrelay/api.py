@@ -129,8 +129,10 @@ async def register(data: Destination, tenant: Tenant, response: Response) -> dic
 async def endpoints(tenant: Tenant, limit: Limit = 25, offset: Offset = 0) -> list[dict[str, Any]]:
     async with engine().connect() as db:
         rows = await db.execute(
-            text("SELECT id,url,created_at FROM endpoints WHERE tenant_id=:t "
-                 "ORDER BY id LIMIT :l OFFSET :o"),
+            text(
+                "SELECT id,url,created_at FROM endpoints WHERE tenant_id=:t "
+                "ORDER BY id LIMIT :l OFFSET :o"
+            ),
             {"t": tenant, "l": limit, "o": offset},
         )
         return [dict(row) for row in rows.mappings()]

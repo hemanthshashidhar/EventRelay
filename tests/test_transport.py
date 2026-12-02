@@ -13,7 +13,17 @@ class SignedDelivery(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.receiver = Receiver(bytes(32), delay=0)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=self.receiver))
-        self.cfg = Settings("", bytes(32), frozenset("http://receiver:8001/" + p for p in SCENARIOS), True, 1, 3, 4, 2, 1)
+        self.cfg = Settings(
+            "",
+            bytes(32),
+            frozenset("http://receiver:8001/" + p for p in SCENARIOS),
+            True,
+            1,
+            3,
+            4,
+            2,
+            1,
+        )
         self.endpoint = uuid4()
         self.event = uuid4()
 
@@ -21,7 +31,14 @@ class SignedDelivery(unittest.IsolatedAsyncioTestCase):
         await self.client.aclose()
 
     async def send_event(self, path: str) -> tuple[str, int | None]:
-        result = await transmit(self.client, self.cfg, self.event, self.endpoint, "http://receiver:8001/" + path, b'{"x":1}')
+        result = await transmit(
+            self.client,
+            self.cfg,
+            self.event,
+            self.endpoint,
+            "http://receiver:8001/" + path,
+            b'{"x":1}',
+        )
         return result.outcome, result.status
 
     async def test_temporary_failure_then_success(self) -> None:
@@ -38,18 +55,24 @@ class SignedDelivery(unittest.IsolatedAsyncioTestCase):
     async def test_repeated_signed_request(self) -> None:
         await self.send_event("success")
         import time
+
         from eventrelay.policy import endpoint_key, signature
 
         stamp = str(int(time.time()))
         headers = {
-            "webhook-endpoint": str(self.endpoint), "webhook-id": str(self.event),
+            "webhook-endpoint": str(self.endpoint),
+            "webhook-id": str(self.event),
             "webhook-timestamp": stamp,
-            "webhook-signature": signature(endpoint_key(bytes(32), self.endpoint), self.event, stamp, b'{"x":1}'),
+            "webhook-signature": signature(
+                endpoint_key(bytes(32), self.endpoint), self.event, stamp, b'{"x":1}'
+            ),
         }
         url = "http://receiver:8001/success"
         response = await self.client.post(url, headers=headers, content=b'{"x":1}')
         self.assertEqual(response.content, b"duplicate")
-        self.assertEqual((await self.client.post(url, headers=headers, content=b"changed")).status_code, 401)
+        self.assertEqual(
+            (await self.client.post(url, headers=headers, content=b"changed")).status_code, 401
+        )
         self.assertEqual(self.receiver.calls[self.event], 2)
 
     async def test_redirect_blocked(self) -> None:
@@ -58,7 +81,9 @@ class SignedDelivery(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(302, headers={"Location": "http://elsewhere/"})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(redirect)) as client:
-            result = await transmit(client, self.cfg, self.event, self.endpoint, "http://receiver:8001/success", b"{}")
+            result = await transmit(
+                client, self.cfg, self.event, self.endpoint, "http://receiver:8001/success", b"{}"
+            )
         self.assertEqual(result.outcome, "permanent")
 
     async def test_bounded_wall_timeout_after_side_effect(self) -> None:

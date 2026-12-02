@@ -20,7 +20,9 @@ class BodyLimit(unittest.IsolatedAsyncioTestCase):
             yield bytes(BODY_LIMIT)
             yield b"!"
 
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=RequestBoundary(echo)), base_url="http://test") as client:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=RequestBoundary(echo)), base_url="http://test"
+        ) as client:
             rejected = await client.post("/", content=chunks())
             accepted = await client.post("/", content=bytes(BODY_LIMIT))
         self.assertEqual(rejected.status_code, 413)

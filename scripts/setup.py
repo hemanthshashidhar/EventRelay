@@ -1,4 +1,5 @@
 """Generate credentials once, without replacing a developer's configuration."""
+
 import os
 import secrets
 from pathlib import Path

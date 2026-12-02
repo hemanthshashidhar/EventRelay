@@ -2,7 +2,7 @@
 
 EventRelay accepts application events and delivers signed webhooks through independently runnable Python workers. A client can disconnect immediately after acceptance. PostgreSQL retains the payload, delivery schedule and attempt history across API and worker restarts.
 
-**Verification status** — The signed HTTP transport, demo receiver, body limit and retry policy passed local in-process checks. The PostgreSQL queue, full API, container build and Compose walkthrough await execution in an environment with the pinned dependencies and PostgreSQL. Benchmark results are unmeasured. See [verification](docs/PROGRESS.md).
+**Verification status** — Twelve local tests passed for the signed HTTP transport, demo receiver, body limit and retry policy. Ruff lint and formatting and mypy also passed with locally available versions. The PostgreSQL queue, full API, container build and Compose walkthrough await execution in an environment with the pinned dependencies and PostgreSQL. Benchmark results are unmeasured. See [verification](docs/PROGRESS.md).
 
 ```mermaid
 flowchart LR

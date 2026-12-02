@@ -33,11 +33,16 @@ async def transmit(
     try:
         async with asyncio.timeout(cfg.timeout):
             async with client.stream(
-                "POST", url, content=body, headers=headers, follow_redirects=False,
+                "POST",
+                url,
+                content=body,
+                headers=headers,
+                follow_redirects=False,
                 timeout=httpx.Timeout(cfg.timeout, connect=cfg.connect),
             ) as response:
                 return Result(
-                    classify(response.status_code), response.status_code,
+                    classify(response.status_code),
+                    response.status_code,
                     response.headers.get("retry-after", ""),
                 )
     except (httpx.TransportError, TimeoutError):
